@@ -222,8 +222,8 @@ def test_feel_tug_senses_only_partner_pulls_through_the_load():
     assert np.allclose(env._tug_features(1), [0.0, 0.0])
 
 
-def _free_pair_on_piece(pos):
-    env = FreeForage(FreeConfig(n_ants=2, heading_noise=0.0, speed=0.5), seed=0)
+def _free_pair_on_piece(pos, **kw):
+    env = FreeForage(FreeConfig(n_ants=2, heading_noise=0.0, speed=0.5, **kw), seed=0)
     env.reset(seed=0)
     env.piece_state[0] = 1
     env.piece_pos[0] = np.array(pos, dtype=float)
@@ -255,3 +255,18 @@ def test_pieces_paired_separates_pair_carries_from_solo_drags():
     _two_holders_on_a_piece(g, g.nest + [-1, 0])
     g.step([EAST, EAST])
     assert g.stats.pieces == 1 and g.stats.pieces_paired == 1 and g.stats.carry_solo == 0
+
+
+def test_no_solo_drag_needs_two_pullers_in_the_free_world():
+    env = _free_pair_on_piece([3.0, 3.0], no_solo_drag=True)
+    p0 = env.piece_pos[0].copy()
+    env.step([EAST, WORK])                          # one puller, partner only holds: no move
+    assert np.allclose(env.piece_pos[0], p0)
+    assert env.stats.stalled_pulls == 1 and env.stats.carry_solo == 0
+    env.step([EAST, EAST])                          # two pullers: full speed, as by default
+    assert np.allclose(env.piece_pos[0], p0 + [0.5, 0.0])
+    env.step([STAY, WORK])                          # ant 0 lets go; ant 1 is now the only holder
+    assert env.piece_holders[0] == [1]
+    env.step([STAY, EAST])                          # the lone holder pulls: no move
+    assert np.allclose(env.piece_pos[0], p0 + [0.5, 0.0])
+    assert env.stats.carry_solo == 0 and env.stats.stalled_pulls == 2

@@ -3,7 +3,9 @@
 A piece moves by the vector sum of its holders' pulls divided by its weight
 (capped at walking speed): two ants pulling the same way carry it at full speed,
 a lone ant drags it at half speed, and opposite pulls cancel — the coordination
-problem real ants solve through the load itself.
+problem real ants solve through the load itself. With ``no_solo_drag`` a piece
+moves only when at least ``piece_weight`` holders pull, so one ant cannot drag
+it alone.
 
 Each ant senses the nearest few ants, crumbs, pieces and big food within
 ``sense_radius`` (relative offsets), plus its own state and the way home.
@@ -29,6 +31,7 @@ class FreeConfig(ForageConfig):
     k_crumbs: int = 3
     k_pieces: int = 2
     k_big: int = 1
+    no_solo_drag: bool = False    # True: a piece needs piece_weight pullers to move at all
 
 
 class FreeForage(ForageEnv):
@@ -66,6 +69,8 @@ class FreeForage(ForageEnv):
         return np.clip(p + self.fcfg.speed * self._heading(action), 0.0, self.L)
 
     def _move_piece(self, p, pulls):
+        if self.fcfg.no_solo_drag and len(pulls) < self.cfg.piece_weight:
+            return p.copy()                  # too few pullers: the load does not budge
         force = np.sum([self._heading(a) for a in pulls], axis=0) / self.cfg.piece_weight
         norm = np.linalg.norm(force)
         if norm > 1.0:

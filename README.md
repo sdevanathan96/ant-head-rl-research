@@ -70,6 +70,7 @@ its piece. Nothing in an observation points to food or assigns a role.
 |---|---|
 | `hold_on_stay=true` | `STAY` keeps hold of a piece; a 7th action, `DROP`, lets go |
 | `feel_tug=true` | each holder also senses its partners' pull directions from the last step, through the load (+2 features) |
+| `no_solo_drag=true` | free world only: a piece moves only when at least `piece_weight` holders pull, so one ant can't drag it alone (as on the grid, but pulls still add as vectors) |
 
 **Rewards**: each step returns a reward per ant (credited to whoever earned it:
 the crumb carrier, or the piece's holders split evenly) and a team reward equal
@@ -114,7 +115,7 @@ Every evaluation (held-out seeds) reports:
 - `pieces_paired`: delivered pieces that 2+ ants pulled together for at least half their path; `carry_team` / `carry_solo`: how far pieces moved under 2+ pullers vs one (in the free world one ant can drag a piece alone)
 - `per_ant_share` and `gini`: each ant's share of the delivered value, and its inequality (0 = equal; high = some ants coast while others haul)
 
-**Greedy and sampled scores.** The evaluations during training act greedily: each ant takes its highest-scoring action. They give the learning curves. The headline scores re-score each final model with every ant sampling its action as in training (`scripts/evaluate.py --sample`): PPO samples from its policy, and the value-based learners act ε-greedily at their final ε = 0.05. Each learner is then scored the way it acted in training, and greedy play can deadlock when two holders split (RESULTS.md §6.2). Greedy scores are reported alongside.
+**Greedy and sampled scores.** Greedy play has each ant take its highest-scoring action. Sampled play has every ant sample its action as in training: PPO samples from its policy, and the value-based learners act ε-greedily at their final ε = 0.05. The headline scores are sampled, from each final model (`scripts/evaluate.py --sample`), so each learner is scored the way it acted in training; greedy play can deadlock when two holders split (RESULTS.md §6.2). Greedy scores are reported alongside. Every evaluation during training logs both, on the same held-out episodes: greedy in the unprefixed columns of `metrics.csv`, sampled in the `s_*` columns (`--no-sample-eval` skips them). Runs from before 2026-11-29 logged greedy only.
 
 With `--coord`, every evaluation also records what the two holders of a piece do (both pull the same way, split, one waits, let go), once greedily and once with each ant sampling its action. Neither `--coord` nor re-scoring changes a training run.
 
@@ -170,7 +171,7 @@ results/fix-compare/       evaluation files of every run in RESULTS.md, and ten 
 
 The environments and all six learners run end to end. The test suite checks the
 mechanics (cutting, same-direction and force-summed transport, delivery credit,
-partial views, the optional switches) and the algorithms (QMIX monotonicity,
+partial views, the optional switches, including the two-puller rule) and the algorithms (QMIX monotonicity,
 VDN sum, per-ant IQL targets, the value-based update diagnostics, PPO updates
 for both critics and both credit options, independent action sampling, timeouts
 as terminal states for both learner families), the paired-carry metrics, and
@@ -195,7 +196,16 @@ that measuring coordination or sampled scores leaves a training run unchanged.
 | `iql_team` | 3 | 2.83 ± 0.20 | 0 | 3.51 ± 0.53 | 0.25 / 0.85 | – | 2.73 / 3.47 |
 | `qmix` | 3 | 0.13 ± 0.19 | 0 | 0.41 ± 0.58 | 0 / 0 | – | 0.08 / 0.37 |
 
-A piece is **paired** when 2+ ants pulled it together for at least half of its path. On the grid every delivered piece is paired, since one ant can't move a piece there. The 10M-step runs use seeds 0–2. "Tuned" rows use a smaller learning rate, plus a 4× slower target sync for VDN and QMIX (RESULTS.md §8); untuned rows use the defaults. PPO was not tuned. Greedy: each ant takes its highest-scoring action.
+A piece is **paired** when 2+ ants pulled it together for at least half of its path. On the grid every delivered piece is paired, since one ant can't move a piece there. The 10M-step runs use seeds 0–2. "Tuned" rows use a smaller learning rate, plus a 4× slower target sync for VDN and QMIX (RESULTS.md §8); untuned rows use the defaults. PPO runs at its defaults: none of five screened settings beat them (RESULTS.md §8.4). Greedy: each ant takes its highest-scoring action.
+
+With `no_solo_drag=true` (one ant can't drag a piece alone), free world, 1M steps, seeds 0–2, sampled (RESULTS.md §4.1):
+
+| Learner | Team food (/12) | Pieces (/4), all paired | Usual free world, same seeds | Greedy |
+|---|---:|---:|---:|---:|
+| `ippo` | **8.54 ± 1.32** | **2.63** | 9.51 | 6.95 |
+| `iql`, tuned | 7.58 ± 0.51 | 2.23 | 9.45 | 7.84 |
+| `vdn`, tuned | 7.57 ± 0.54 | 2.61 | 9.48 | 7.94 |
+| `mappo` | 7.40 ± 0.23 | 2.06 | 9.69 | 5.86 |
 
 What the numbers show:
 
@@ -207,7 +217,9 @@ What the numbers show:
 - **The free world doesn't separate cooperative from independent learners at 1M steps.** One ant can drag a piece at half speed.
   - With default settings, PPO (9.4–9.6) is clearly ahead of IQL (7.6), whose ants are blind to each other, and IPPO pairs more of its deliveries (74%, against 48–60% for VDN and IQL).
   - Tuned, IQL and VDN reach 9.45–9.5, level with PPO. Tuned IQL's paired-piece count (2.18) is close to IPPO's (2.29).
+  - Requiring two pullers doesn't change that at 1M steps. Every learner loses 1.0–2.3 points, and IQL stays level with VDN and MAPPO (7.4–7.6); only IPPO is ahead (8.54, with widely spread seeds). PPO is still climbing at 1M while IQL and VDN have levelled off, so a longer run may separate them.
 - **Why sampled scores are the headline.** Each learner is scored the way it acted in training. Greedy play can deadlock: two holders that pull different ways leave the piece where it is, see nearly the same thing next step, and a greedy policy repeats the split. Greedy scores understate PPO by 1.1–1.5 in the free world at 1M steps. The value-based learners change by at most 0.54.
+- **PPO's defaults hold up.** A one-seed screen of five settings picked 256-step rollouts narrowly; on 5 seeds they trail the defaults in the free world (8.65 and 8.81 against 9.59 and 9.43). The comparison with the tuned value-based learners stands.
 - **How pairs coordinate.**
   - The two holders of a piece always see identical observations, so a shared policy coordinates them by learning to ignore the ant id and pull toward the nest. Holders agree on 93–98% of grid steps.
   - Agreement rises with transport during training. Most stalled pulls are a lone holder waiting for its partner.
@@ -227,17 +239,16 @@ What the numbers show:
 | Nov 15 | `3c4e2f3` | All six learners at 1M steps in both worlds, with a timeout fix for the value-based learners. Added the paired-carry metric, the coordination analysis, the MAPPO credit variants, 3M-step free-world runs, and 5 seeds for IPPO and MAPPO. |
 | Nov 20 | `d013f33` | Moved into this repo with its full history. Added the contributor, problem and goal sections, the work log, and the evaluation files behind every table. |
 | Nov 21 | `8d85f5f` | Free world to 10M steps; seeds 3–4 for the MAPPO credit variants; holder agreement measured during training (`--coord`); sampled evaluation, which shows greedy scores understate PPO in the free world. |
-| Nov 22 | `8d85f5f`, this update | Diagnosed QMIX's collapse (fast target sync, amplified by its mixer) and retuned the value-based learners: grid QMIX 0.13 → 8.44, VDN 6.05 → 8.55; free VDN 9.48 and IQL 9.45, level with PPO. PPO still leads on the grid. Sampled scores became the headline. |
+| Nov 22 | `8d85f5f`, `c9369a8` | Diagnosed QMIX's collapse (fast target sync, amplified by its mixer) and retuned the value-based learners: grid QMIX 0.13 → 8.44, VDN 6.05 → 8.55; free VDN 9.48 and IQL 9.45, level with PPO. PPO still leads on the grid. Sampled scores became the headline. |
+| Nov 29 | this update | Training logs sampled scores at every evaluation. Screened PPO: none of five settings beat the defaults on 5 seeds. Added `no_solo_drag`: with two pullers required in the free world, every learner loses 1.0–2.3 points and IQL stays level with VDN at 1M steps. |
 
 The project started in a personal repository, `sdevanathan96/ant-head-rl-research`. Its history was imported with every file moved into this folder. Messages, authors and dates are unchanged, but the commit IDs differ, so the IDs above are this repo's. Older commit messages still cite the original IDs; [WORK_PROGRESS.md](WORK_PROGRESS.md) lists both.
 
 ### Next steps
 
-- Tune PPO with the same care, so the comparison with the tuned value-based learners is fair.
 - Train tuned QMIX past 1M steps and add seeds: it is still improving, and its free-world seeds disagree.
 - Find out why value-based holders agree less than PPO's (65–71% against 93–94% on the grid).
-- Make the free world a sharper test of cooperation, for example by not letting one ant drag a piece alone.
-- Log sampled scores at every training-time evaluation, so the learning curves use the headline protocol too.
+- Train the two-puller free world (`no_solo_drag`) past 1M steps, where PPO is still improving, to see whether it then separates cooperative from independent learners.
 - Find out why some greedy policies deadlock.
 - Run the optional switches and the credit variants at longer budgets in the free world.
 - Try recurrent agents for the partial views.

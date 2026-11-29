@@ -12,12 +12,14 @@
   - IPPO and MAPPO reach 9.59 and 9.43 / 12 at 1M steps, and **11.49** and **11.41** at 10M, close to their grid scores (§5).
   - Here a lone ant can drag a piece at half speed, so delivered pieces don't prove cooperation. With default settings PPO is clearly ahead of IQL, which cannot see its teammates (7.59). Tuned, IQL and VDN score 9.45 and 9.48, level with PPO.
   - A holder count shows that IPPO carries 74% of its delivered pieces in pairs, against 41–69% for VDN and IQL, tuned or not. With longer training, 81–85% are paired. Tuned IQL's absolute paired count (2.18) is close to IPPO's (2.29), so at 1M steps only the grid separates cooperative learners from independent ones.
+- **Requiring two pullers in the free world** (§4.1). With `no_solo_drag=true`, a piece moves only when both holders pull, so every delivered piece is carried by a pair. At 1M steps every learner loses 1.0–2.3 points: IPPO 8.54, tuned IQL 7.58, tuned VDN 7.57, MAPPO 7.40. IQL, blind to its teammates, is still level with VDN, so this change alone doesn't separate independent from cooperative learners at 1M steps. PPO's curves are still climbing at 1M, while IQL's and VDN's have been nearly flat since about 500k.
 - **How pairs coordinate on the grid.**
   - The two holders of a piece always see identical observations; only the ant id differs.
   - The shared policy learns to ignore the id while holding and to pull toward the nest, so the holders agree on 93–98% of steps.
   - Most stalled pulls are a lone holder pulling while it waits for a partner, not a disagreement.
   - Agreement rises with transport during training. Once transport is learned, sampling actions costs no agreement on the grid; in the free world it does (about 0.7 against 0.8).
 - **Why the headline is sampled** (§6.2). Sampling scores each learner the way it acted in training. PPO's policy is random by design, and greedy play can deadlock: two holders that split see nearly the same thing next step and split again. Greedy scores understate PPO by 1.1–1.5 in the free world at 1M steps. The value-based learners, which act greedily 95% of the time anyway, change by at most 0.54.
+- **PPO keeps its default settings** (§8.4). A one-seed screen of five settings (learning rate, entropy bonus, rollout length) picked 256-step rollouts by a narrow margin. On 5 seeds they match the defaults on the grid and trail them in the free world (8.65 and 8.81 against 9.59 and 9.43). None of the five beat the defaults, so the comparison with the tuned value-based learners stands.
 - **MAPPO credit.**
   - One value output per ant gives the best and most consistent MAPPO on the grid (11.92 ± 0.04 over 5 seeds) and learns fastest, but trails the default in the free world (8.20 vs 9.43).
   - Training on the team reward alone is slower on the grid and much worse in the free world (4.76 vs 9.43).
@@ -76,12 +78,12 @@ All columns are sampled (§1) except the last, which gives team food with greedy
 | `mappo` + all optional switches | 3 | 11.79 ± 0.02 | 11.82, 11.78, 11.78 | 3.98 | 3.91 ± 0.01 | 7.89 | 77% | 0.13 | 11.10 ± 0.57 |
 
 - **IPPO and MAPPO.** Every piece on the grid is moved by two pullers, so every delivered piece counts as paired. In seeds 0–2, every ant ends up doing roughly a quarter of the work: per-ant delivery shares are 0.236–0.265 for IPPO and 0.236–0.271 for MAPPO.
-- **Optional switches.** "All optional switches" means `hold_on_stay=true feel_tug=true` and `agent_id=false` (§9.5). Sampled, they match the defaults (11.83 and 11.79 against 11.85 and 11.61). Greedy, they looked worse (11.31 and 11.10), because greedy play costs them more. They do not help at this budget.
+- **Optional switches.** "All optional switches" means `hold_on_stay=true feel_tug=true` and `agent_id=false` (§9.6). Sampled, they match the defaults (11.83 and 11.79 against 11.85 and 11.61). Greedy, they looked worse (11.31 and 11.10), because greedy play costs them more. They do not help at this budget.
 - **"Tuned"** rows use a smaller learning rate, plus a 4× slower target sync for VDN and QMIX (§8). Every value-based learner improves with them.
 - **VDN** carries pieces with its default settings, but its seeds vary widely (1.10–2.42 pieces) and scores swing between evaluations (§3). Tuned, it carries 2.75 pieces and its seeds agree within 0.4.
 - **IQL and IQL-team** forage crumbs. With default settings they never move a piece. IQL on its own reward beats IQL on the team reward. Tuned IQL moves 0.64 pieces per episode, although its ants can't see each other and its holders pull the same way on only 12–14% of co-holding steps (§6).
 - **QMIX** with default settings rises and then collapses. In the greedy evaluations during training, grid seeds 0 and 1 peaked at 3.86 (700k steps) and 3.40 (500k), then fell to about 0. Seed 2 never got above 0.16. The cause is the target-network schedule, not the task (§8.1). Tuned, QMIX scores about as well as tuned VDN (8.44 against 8.55), but its seeds spread more (7.02–9.30) and it is still improving steeply at 1M steps (§3).
-- **PPO is still ahead on the grid**, by about 3 food and 1.2 pieces per episode over tuned VDN and QMIX. PPO was not tuned.
+- **PPO is still ahead on the grid**, by about 3 food and 1.2 pieces per episode over tuned VDN and QMIX. PPO runs at its defaults, which none of five screened settings beat (§8.4).
 
 ### 2.2 Free world
 
@@ -126,7 +128,7 @@ A paired piece is a delivered piece that 2 or more ants pulled together for at l
 | `qmix` | free | 0.02 (0.0) | 0.00 (0.0) | 0.04 (0.0) | 0.00 (0.0) | 0.01 (0.0) | 0.01 (0.0) | 0.01 (0.0) | 0.01 (0.0) | 0.09 (0.0) | 0.37 (0.0) |
 | `qmix`, tuned | free | 0.97 (0.0) | 1.17 (0.0) | 1.70 (0.0) | 2.13 (0.1) | 3.10 (0.4) | 4.03 (0.8) | 4.91 (1.0) | 5.35 (1.1) | 5.37 (1.1) | 5.35 (1.1) |
 
-Each cell shows team food (/12), with pieces delivered (/4) in parentheses. These are the greedy evaluations logged during training (§1); the final sampled scores are in §2.
+Each cell shows team food (/12), with pieces delivered (/4) in parentheses. These are the greedy evaluations logged during training (§1); the final sampled scores are in §2. Runs from Nov 29 on also log sampled scores at every evaluation (§9.5); their curves are in §4.1 and §8.4.
 
 - **Order of learning.** Crumb foraging is learned first. On the grid, piece transport takes off between 100k and 300k steps for PPO; in the free world it starts later (300k–500k).
 - **Exploration timing.** The value-based learners finish annealing ε at 100k steps and start moving pieces after about 300k, tuned or not.
@@ -150,6 +152,35 @@ Seeds 0–2, default settings, 50 held-out episodes each. The tuned learners are
 - **IPPO pairs the largest share**, MAPPO only a little more than IQL, and none of them carries only in pairs.
 - **IQL still pairs more than half of its pieces.** Its ants share no network and cannot see one another. Two holders on the same piece nonetheless receive identical observations and both tend to pull toward the nest (§6), so some pairing happens without any coordination.
 - **On the grid,** a piece cannot move with a single puller, so every delivered piece is paired by construction.
+
+### 4.1 Requiring two pullers (`no_solo_drag`)
+
+With `--env no_solo_drag=true`, a free-world piece moves only when at least `piece_weight` (2) holders pull; pulls still add as vectors, so two holders pulling at right angles move it diagonally at reduced speed. One ant can no longer drag a piece, and every delivered piece is paired by construction, as on the grid. IPPO and MAPPO ran with their defaults, IQL and VDN with their tuned settings (§8.3); seeds 0–2, 1M steps, `shaping=0.1`.
+
+| Learner | Team food (/12) | Per seed | Pieces (/4), all paired | Crumbs (/4) | Stalled pulls per episode | Usual free world: team food / pieces | Greedy team food |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `ippo` | **8.54 ± 1.32** | 10.40, 7.42, 7.80 | **2.63** | 3.29 | 18.9 | 9.51 / 3.12 | 6.95 |
+| `iql`, tuned | 7.58 ± 0.51 | 7.98, 6.86, 7.90 | 2.23 | 3.11 | 16.6 | 9.45 / 3.16 | 7.84 |
+| `vdn`, tuned | 7.57 ± 0.54 | 6.84, 8.12, 7.74 | 2.61 | 2.35 | 23.2 | 9.48 / 3.41 | 7.94 |
+| `mappo` | 7.40 ± 0.23 | 7.44, 7.10, 7.66 | 2.06 | 3.28 | 19.9 | 9.69 / 3.13 | 5.86 |
+
+Sampled re-scores of the final models, 50 held-out episodes per seed, except the last column. The usual-free-world column is the same seeds 0–2 without the switch (§2.2), where stalled pulls are 0.1–0.3 per episode for PPO and 2–7 for tuned VDN and IQL.
+
+Sampled team food during training (mean over seeds 0–2; pieces in parentheses):
+
+| Learner | 100k | 200k | 300k | 400k | 500k | 600k | 700k | 800k | 900k | 1M |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `ippo` | 2.64 (0.0) | 3.21 (0.1) | 3.64 (0.3) | 5.01 (0.8) | 5.11 (1.0) | 5.56 (1.2) | 6.88 (1.8) | 7.75 (2.2) | 8.27 (2.5) | 9.01 (2.8) |
+| `mappo` | 1.45 (0.1) | 2.53 (0.2) | 2.87 (0.3) | 4.00 (0.6) | 4.24 (0.7) | 4.81 (0.9) | 5.50 (1.3) | 6.31 (1.6) | 6.94 (1.8) | 7.51 (2.1) |
+| `vdn`, tuned | 2.25 (0.0) | 3.19 (0.0) | 4.17 (0.4) | 5.51 (1.2) | 6.69 (2.0) | 6.72 (2.0) | 6.83 (2.2) | 7.31 (2.4) | 7.31 (2.5) | 7.66 (2.6) |
+| `iql`, tuned | 3.34 (0.0) | 3.71 (0.1) | 5.48 (1.0) | 6.73 (1.8) | 7.53 (2.2) | 7.78 (2.3) | 6.54 (1.8) | 7.68 (2.3) | 7.25 (2.0) | 7.81 (2.3) |
+
+The 1M column differs from the table above by sampling noise: each evaluation draws its own actions (§9.5).
+
+- **Every learner loses 1.0–2.3 points**, IPPO least and MAPPO most. Pieces fall by 0.5–1.1 per episode, and holders now spend 17–23 pulls per episode on a piece that doesn't move, mostly a lone holder waiting for a partner, as on the grid.
+- **The independent learner is not left behind.** Tuned IQL, whose ants cannot see one another, scores the same as tuned VDN (7.58 against 7.57) and MAPPO (7.40). Only IPPO is ahead (8.54), and its seeds spread widely (7.42–10.40). VDN delivers more pieces than IQL (2.61 against 2.23) but fewer crumbs. Two IQL holders of the same piece see identical observations and tend to pull toward the nest (§6). Here their pulls only have to roughly agree, not match as on the grid, which likely explains why IQL carries 2.23 pieces here against 0.64 on the grid.
+- **PPO is still climbing at 1M steps.** IPPO gains 0.7 between 900k and 1M, and MAPPO 0.6; IQL and VDN have been within about 1 point of their final score since 500k. In the usual free world PPO kept improving until about 8M steps (§5), so 1M steps may be too short to rank the learners here.
+- **Greedy play costs PPO 1.6 points (IPPO) and 1.5 (MAPPO)**, against 1.1 and 1.5 without the switch (§6.2). The value-based learners score slightly higher greedily.
 
 ## 5. Longer free-world training (10M steps)
 
@@ -301,9 +332,9 @@ Seeds 0–4, 1M steps (seeds 3–4 of the two alternatives were added on Nov 21)
 - **In the free world they trail the default.** With 5 seeds they score 8.20 against 9.43 (6.72 against 7.91 greedy). The seed ranges still overlap (7.06–9.08 against 8.68–9.98). One new seed scored 4.46 greedy and 7.06 sampled.
 - **Holder agreement** at 1M (greedy replay) is similar across the variants on the grid (0.90–0.93). In the free world it is 0.69 (team reward only) and 0.71 (per-ant outputs), against 0.81 for the default.
 
-## 8. Value-based learners: why QMIX collapsed, and a retune
+## 8. Tuning: why QMIX collapsed, a value-based retune, and a PPO screen
 
-Until Nov 21 the value-based learners ran only with their default settings: learning rate 5e-4, target networks synced every 500 updates (1,000 environment steps), and ε annealed to 0.05 over 100k steps. This section diagnoses QMIX's collapse and retunes IQL, VDN and QMIX. PPO was not retuned. The diagnosis (§8.1) and the screen (§8.2) use the greedy evaluations logged during training; the confirmation (§8.3) reports sampled scores like §2.
+Until Nov 21 the value-based learners ran only with their default settings: learning rate 5e-4, target networks synced every 500 updates (1,000 environment steps), and ε annealed to 0.05 over 100k steps. This section diagnoses QMIX's collapse and retunes IQL, VDN and QMIX (§8.1–§8.3), then screens PPO (§8.4). The diagnosis (§8.1) and the screen (§8.2) use the greedy evaluations logged during training; the confirmation (§8.3) reports sampled scores like §2.
 
 ### 8.1 Why QMIX collapsed
 
@@ -371,6 +402,37 @@ Sampled (§1), except the last column. Per-seed values are in §2. Learning curv
 - **In the free world, tuned value-based learners match PPO at 1M steps.** Tuned VDN (9.48) and IQL (9.45) are level with IPPO and MAPPO (9.59, 9.43); greedy, they scored above them. They pair a smaller share of their pieces: 41% for VDN and 69% for IQL, against 74% for IPPO and 65% for MAPPO.
 - **Selection bias is small.** The settings were picked on seed 0, which is included above, using greedy scores. Seeds 1–2 alone give grid VDN 8.52, QMIX 8.01 and IQL 5.01 sampled (8.33, 7.90 and 4.70 greedy), and free QMIX 6.42 (6.27 greedy). In the free world only QMIX's seed 0 came from a screen.
 
+### 8.4 PPO screen and confirmation
+
+PPO's defaults are learning rate 5e-4, entropy bonus 0.01, clip 0.2, 4 epochs of 4 minibatches, and 128-step rollouts in each of 8 environments. Five settings were screened on seed 0 for IPPO and MAPPO in both worlds (20 runs), with the defaults rerun alongside so that every run logs sampled scores (§9.5). The reruns reproduce the §2 seed-0 runs' greedy scores at every evaluation.
+
+The rule was fixed before the runs: score each setting by the mean sampled team food over the last three evaluations (800k–1M steps, 150 episodes), average the two worlds, and pick one setting per algorithm. Each cell gives that mean, with the final sampled evaluation in brackets.
+
+| Setting | IPPO, grid | IPPO, free | MAPPO, grid | MAPPO, free | Score, IPPO / MAPPO |
+|---|---|---|---|---|---|
+| default | 11.85 (11.94) | 10.39 (10.14) | 11.57 (11.44) | 9.23 (9.46) | 11.12 / 10.40 |
+| `lr=2.5e-4` | 11.92 (11.96) | 7.75 (7.80) | 11.58 (11.64) | 7.17 (7.44) | 9.84 / 9.37 |
+| `lr=1e-3` | 11.85 (11.74) | 9.31 (9.40) | 11.60 (11.62) | 9.26 (8.94) | 10.58 / 10.43 |
+| `entropy_coef=0.003` | 11.85 (11.90) | 10.07 (10.28) | 11.76 (11.58) | 4.00 (5.76) | 10.96 / 7.88 |
+| `entropy_coef=0.03` | 11.73 (11.86) | 9.19 (8.96) | 11.61 (11.56) | 9.11 (9.26) | 10.46 / 10.36 |
+| `rollout_steps=256` | 11.83 (11.78) | 10.63 (10.76) | 11.80 (11.92) | 9.21 (9.82) | **11.23 / 10.50** |
+
+`rollout_steps=256` won for both algorithms, by 0.11 for IPPO and 0.10 for MAPPO, less than one seed's spread. It was confirmed on seeds 1–4 (16 runs), so that it can be compared with the defaults' 5 seeds:
+
+| World | Learner | Default (§2), sampled | `rollout_steps=256`, sampled | Per seed, 256 | Pieces, paired / delivered: default → 256 | Greedy: default → 256 |
+|---|---|---|---|---|---|---|
+| grid | `ippo` | 11.85 ± 0.13 | 11.88 ± 0.08 | 11.78, 11.92, 11.92, 11.80, 12.00 | 3.94 → 3.95 | 11.75 → 11.73 |
+| grid | `mappo` | 11.61 ± 0.13 | 11.69 ± 0.10 | 11.76, 11.80, 11.70, 11.66, 11.52 | 3.82 → 3.85 | 11.42 → 11.62 |
+| free | `ippo` | **9.59 ± 0.45** | 8.65 ± 0.81 | 10.26, 8.34, 8.32, 8.02, 8.32 | 2.29 / 3.09 → 1.92 / 2.75 | 8.49 → 7.10 |
+| free | `mappo` | **9.43 ± 0.46** | 8.81 ± 0.63 | 9.76, 8.42, 9.06, 7.90, 8.90 | 1.96 / 3.00 → 1.81 / 2.68 | 7.91 → 6.90 |
+
+Sampled re-scores of the final models, 50 held-out episodes per seed, seeds 0–4.
+
+- **The screen's winner does not hold up.** On the grid, 256-step rollouts match the defaults (within 0.1, both near the 12 maximum). In the free world they trail by 0.9 for IPPO and 0.6 for MAPPO; seeds 1–4 alone give 8.25 and 8.57 against 9.44 and 9.29. On seed 0, the screen seed, they match the defaults (10.26 and 9.76 against 10.22 and 9.98).
+- **Longer rollouts learn more slowly here.** With twice the steps per rollout and the same 4 epochs, PPO makes half as many updates in 1M steps. In the free world the greedy curve of 256-step rollouts (seeds 0–4) trails the defaults' at every evaluation from 200k steps for IPPO and from 300k for MAPPO, by up to 2.3 and 1.9 points.
+- **Two settings clearly hurt in the free world:** halving the learning rate (both algorithms), and a lower entropy bonus for MAPPO, which learns everything slowly there, with under 2 crumbs and 1 piece per episode until 900k steps.
+- **PPO keeps its defaults.** None of the five settings beat them, so §2 compares tuned value-based learners with PPO at settings that are at least as good as any screened. Clip range, epochs, minibatches and network size were not varied.
+
 ## 9. What changed
 
 ### 9.1 Fixes from `518d820` (kept)
@@ -425,12 +487,22 @@ Sampled (§1), except the last column. Per-seed values are in §2. Learning curv
    - The six optional-switch runs (`all/`) were re-scored greedily and sampled. Greedy reproduces their logged scores exactly.
    - `scripts/compare.py --sample` builds its table from `eval_sampled.json`. Test: `test_compare_reads_greedy_metrics_and_sampled_evals`. 39 tests pass.
 
-### 9.5 Optional switches (all off by default)
+### 9.5 Nov 29 update
+
+1. **Sampled scores at every training-time evaluation** (`antrl/train.py`). Each evaluation now scores the policy a second time on the same held-out episodes with every ant sampling its action, as in `scripts/evaluate.py --sample`, and logs the result as `s_*` columns of `metrics.csv` (`s_team_value`, `s_pieces`, `s_pieces_paired`, …). It is on by default; `--no-sample-eval` skips it.
+   - Training is unchanged. Test: `test_sampled_scores_logged_every_evaluation_leave_training_unchanged` trains the same tiny IPPO and IQL runs with and without the sampled pass and requires identical models.
+   - Each sampled pass draws fresh random actions, so the last `s_team_value` and a later `--sample` re-score of the saved model differ by sampling noise.
+2. **`no_solo_drag`** (`antrl/envs/free.py`): a free-world switch, off by default, under which a piece moves only when at least `piece_weight` holders pull (§4.1). Test: `test_no_solo_drag_needs_two_pullers_in_the_free_world`.
+3. `scripts/compare.py` widens its group column to fit long group names. 41 tests pass.
+4. **New runs:** the PPO screen (24 runs, `ppo-screen/<setting>/`, defaults included), its confirmation (16 runs in `ppo-screen/roll256/`), and the `no_solo_drag` runs (12 runs, `no-solo-drag/`). No default setting changed.
+
+### 9.6 Optional switches (all off by default)
 
 | Switch | Effect |
 |---|---|
 | `--env hold_on_stay=true` | STAY keeps hold of a piece; a 7th action, DROP, lets go |
 | `--env feel_tug=true` | 2 extra features: the summed pull directions of the *other* holders of the ant's piece last step (local load sensing) |
+| `--env no_solo_drag=true` | free world: a piece moves only when at least `piece_weight` holders pull (§4.1) |
 | `--set agent_id=false` | the shared network gets no one-hot ant id |
 | `--set credit=team` | PPO advantage from the team reward only (§7) |
 | `--set critic_per_ant=true` | MAPPO critic with one output per ant (§7) |
@@ -472,16 +544,17 @@ The timeout fix alone puts honest MAPPO above `e5295c0`'s hand-coded MAPPO at th
 - **Free world.**
   - Both PPO learners level off by about 8M steps (§5). The optional switches and the credit variants were run at 1M steps only.
   - The paired-piece measure is a threshold: at least half the path moved by 2+ pullers.
+  - The `no_solo_drag` runs (§4.1) stop at 1M steps with 3 seeds, while PPO is still improving; QMIX, IQL-team and the MAPPO variants were not run with it.
 - **Value-based learners.**
   - The tuned settings (§8) come from a one-seed screen of five settings at 1M steps, mostly on the grid. Batch size, replay size, ε schedule length and network size were not varied.
-  - PPO was not tuned, so §2 compares tuned value-based learners with PPO at its defaults.
+  - PPO was screened over five single changes on one seed (§8.4), and the winner was checked on 5 seeds; none beat the defaults. Clip range, epochs, minibatches, network size and combinations were not varied.
   - Tuned QMIX is still improving at 1M steps, and in the free world only one of its three seeds carries pieces. Its ranking against VDN is not settled.
   - Lowering the final ε to 0.01, to test whether random actions drop pieces, helped little on its own (§8.2). Stale partner behaviour in replay, the other suspected limit, is untested.
 - **Coordination.**
   - Agreement during training (§6.1) was measured for IPPO and MAPPO, seeds 0–2, at each evaluation on held-out episodes, not in the training rollouts themselves.
   - What makes a policy ignore the ant id while holding is open. MAPPO seed 3's id-dependent axis choice shows up only in greedy play (§6.2).
 - **Evaluation.**
-  - Headline scores are sampled, from the final model of each run. Training logs only greedy evaluations, so the learning curves (§3, §5), the QMIX diagnosis and the screen (§8.1–§8.2), including the choice of tuned settings, use greedy scores. In the free world at 1M steps those understate PPO by 1.1–1.5 (§6.2).
+  - Headline scores are sampled, from the final model of each run. Runs before Nov 29 logged only greedy evaluations, so the learning curves in §3 and §5, the QMIX diagnosis and the value-based screen (§8.1–§8.2), including the choice of tuned settings, use greedy scores. In the free world at 1M steps those understate PPO by 1.1–1.5 (§6.2). Runs from Nov 29 log both (§9.5), and the PPO screen (§8.4) was decided on sampled scores.
   - The coordination analysis (§6) replays greedy policies; sampled agreement is in §6.1.
 - **Seeds.**
   - 5 seeds for IPPO, MAPPO and the MAPPO credit variants at 1M steps; 3 for everything else.
@@ -492,7 +565,7 @@ The timeout fix alone puts honest MAPPO above `e5295c0`'s hand-coded MAPPO at th
 ## 13. Reproduce
 
 ```bash
-.venv/bin/python -m pytest -q                                   # 39 tests
+.venv/bin/python -m pytest -q                                   # 41 tests
 .venv/bin/python scripts/compare.py --sample results/fix-compare   # the headline (sampled) tables, from the committed files
 .venv/bin/python scripts/compare.py results/fix-compare            # greedy: each run's last training-time evaluation
 
@@ -524,11 +597,16 @@ done
 #   (eps001: eps_end=0.01; tgt2000: target_update=2000; lr25: lr=2.5e-4; free-world QMIX with --eval-every 50000)
 # tuned value-based learners (§8.3): the honest loop for the value-based learners, seeds 0-2, with
 #   iql, iql_team: --set lr=2.5e-4    vdn, qmix: --set lr=2.5e-4 target_update=2000    --out runs/fix-compare/tuned
+# PPO screen (§8.4): the honest loop for ippo and mappo, seed 0, with --set <setting> --out runs/fix-compare/ppo-screen/<name>
+#   (default: none; lr25: lr=2.5e-4; lr10: lr=1e-3; ent003: entropy_coef=0.003; ent03: entropy_coef=0.03;
+#    roll256: rollout_steps=256, confirmed on seeds 0-4)
+# two pullers required (§4.1): free world, seeds 0-2, --env shaping=0.1 no_solo_drag=true --out runs/fix-compare/no-solo-drag,
+#   for ippo and mappo as in the honest loop, iql with --set lr=2.5e-4, vdn with --set lr=2.5e-4 target_update=2000
 
 .venv/bin/python scripts/evaluate.py runs/fix-compare/honest/*-s[012]  # adds pieces_paired to older runs
 .venv/bin/python scripts/coordination.py runs/fix-compare/honest/grid-ippo-s*
 .venv/bin/python scripts/coordination.py --sample runs/fix-compare/honest/grid-ippo-s*   # §6.1 final models
-.venv/bin/python scripts/evaluate.py --sample runs/fix-compare/{honest,all,long,long10m,credit-team,critic-per-ant,tuned}/*   # headline scores (§2, §6.2)
+.venv/bin/python scripts/evaluate.py --sample runs/fix-compare/{honest,all,long,long10m,credit-team,critic-per-ant,tuned,ppo-screen/roll256,no-solo-drag}/*   # headline scores (§2, §4.1, §6.2, §8.4)
 .venv/bin/python scripts/coordination.py runs/fix-compare/tuned/*                        # §6 tuned rows (and --sample)
 .venv/bin/python scripts/compare.py runs/fix-compare
 ```

@@ -14,6 +14,12 @@ Presets (stage 1 = each ant alone, stage 2 = loosened policies):
 
 Every run writes runs/<world>-<algo>-s<seed>/{config.json, metrics.csv, model.pt}.
 
+Every evaluation scores the policy twice on the same held-out episodes: greedily (the unprefixed
+columns) and with each ant sampling its action as in training (columns s_*, the headline protocol;
+PPO samples from π, value-based learners act ε-greedily at the final ε). --no-sample-eval skips the
+sampled pass. Neither changes the training run itself. Sampling draws fresh random numbers each time,
+so the last s_team_value and a later `scripts/evaluate.py --sample` of the saved model differ by noise.
+
 With --coord, every evaluation also records what the holders of a piece do (antrl/coordination.py),
 once greedily (columns g_*) and once with each ant sampling its own action as in training (s_*).
 This does not change the training run itself.
@@ -34,6 +40,10 @@ from .algos.ppo import PPOConfig, PPOLearner
 from .algos.value_based import ValueConfig, ValueLearner
 from .coordination import LOG_KEYS as COORD_KEYS, analyse_policy, preserved_rng
 from .envs import make_env
+
+# Episode statistics that every evaluation also logs with sampled actions, as s_<key>.
+SAMPLED_KEYS = ("team_value", "team_value_std", "crumbs", "pieces", "pieces_paired", "cut_work", "grabs",
+                "stalled_pulls", "moving_pulls", "carry_team", "carry_solo", "gini")
 
 PRESETS = {
     "iql":      ("value", {"mixer": "none", "reward": "own", "share": False}, {"observe_teammates": False}),
@@ -179,6 +189,8 @@ def main(argv=None):
     ap.add_argument("--out", default="runs")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--threads", type=int, default=1, help="torch CPU threads (1 lets runs share cores)")
+    ap.add_argument("--sample-eval", action=argparse.BooleanOptionalAction, default=True,
+                    help="at each evaluation, also score sampled actions (s_* columns; on by default)")
     ap.add_argument("--coord", action="store_true",
                     help="at each evaluation, also log holder coordination, greedy (g_*) and sampled (s_*)")
     args = ap.parse_args(argv)
@@ -206,6 +218,9 @@ def main(argv=None):
                **{k: v for k, v in ev.items() if k not in ("per_ant_share", "per_ant_cut")},
                "per_ant_share": " ".join(map(str, ev["per_ant_share"])),
                "per_ant_cut": " ".join(map(str, ev["per_ant_cut"]))}
+        if args.sample_eval:
+            sv = evaluate(args.world, env_kw, learner, args.eval_episodes, sample=True)
+            row.update({f"s_{k}": sv[k] for k in SAMPLED_KEYS})
         if args.coord:
             for tag, sample in (("g", False), ("s", True)):
                 co = analyse_policy(args.world, env_kw, learner, args.eval_episodes,
@@ -220,7 +235,8 @@ def main(argv=None):
             w.writerow(row)
         torch.save(learner.state_dict(), run / "model.pt")
         print(f"[{args.world}/{args.algo}] step {step:>8,}  team food {ev['team_value']:5.2f}/{ev['max_team_value']:.0f}"
-              f"  crumbs {ev['crumbs']:.2f}  pieces {ev['pieces']:.2f}  gini {ev['gini']:.2f}"
+              + (f" (sampled {row['s_team_value']:5.2f})" if args.sample_eval else "")
+              + f"  crumbs {ev['crumbs']:.2f}  pieces {ev['pieces']:.2f}  gini {ev['gini']:.2f}"
               f"  shares {ev['per_ant_share']}"
               + (f"  agree g/s {row['g_agree']:.2f}/{row['s_agree']:.2f}" if args.coord else ""), flush=True)
 
