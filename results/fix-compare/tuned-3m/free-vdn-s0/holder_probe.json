@@ -1,0 +1,36 @@
+{
+ "hold_steps_per_ep": 24.18,
+ "hold_flip": 0.3196856906534326,
+ "hold_top": 1.8476669788360596,
+ "hold_margin": 0.020275413990020752,
+ "hold_id_shift": 0.1731569766998291,
+ "hold_moves": 0.9702233250620348,
+ "hold_nestward": 0.7817561807331628,
+ "crumb_steps_per_ep": 28.8,
+ "crumb_flip": 0.21006944444444445,
+ "crumb_top": 2.1884679794311523,
+ "crumb_margin": 0.02153894305229187,
+ "crumb_id_shift": 0.15290021896362305,
+ "crumb_moves": 0.9777777777777777,
+ "crumb_nestward": 0.8941761363636364,
+ "hold_split": 0.33829611248966085,
+ "hold_same_obs": 0.9991728701406121,
+ "copy_test": {
+  "base": {
+   "team_value": 9.42,
+   "crumbs": 2.78,
+   "pieces": 3.32,
+   "pieces_paired": 1.86,
+   "stalled_pulls": 3.28,
+   "moving_pulls": 73.74
+  },
+  "copy": {
+   "team_value": 9.4,
+   "crumbs": 2.64,
+   "pieces": 3.38,
+   "pieces_paired": 2.12,
+   "stalled_pulls": 0.0,
+   "moving_pulls": 85.5
+  }
+ }
+}

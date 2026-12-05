@@ -1,0 +1,29 @@
+{
+ "team_value": 10.28,
+ "crumbs": 2.96,
+ "pieces": 3.66,
+ "pieces_paired": 2.38,
+ "cut_work": 7.84,
+ "grabs": 15.16,
+ "stalled_pulls": 1.6,
+ "moving_pulls": 62.58,
+ "carry_team": 8.588759233184632,
+ "carry_solo": 6.045,
+ "gini": 0.19926010101010103,
+ "team_value_std": 1.929144888285999,
+ "per_ant_share": [
+  0.274,
+  0.312,
+  0.168,
+  0.246
+ ],
+ "per_ant_cut": [
+  1.14,
+  3.08,
+  1.6,
+  2.02
+ ],
+ "max_team_value": 12.0,
+ "logged_team_value": 10.32,
+ "step": 3000000
+}
