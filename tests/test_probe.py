@@ -2,9 +2,12 @@
 import numpy as np
 import torch
 
-from antrl.envs import FreeConfig, FreeForage
-from antrl.envs.core import EAST, NORTH, STAY, WORK
-from antrl.probe import PROBE_KEYS, copy_holders, copy_test, preferences, probe_policy
+from collections import defaultdict
+
+from antrl.envs import FreeConfig, FreeForage, make_env
+from antrl.envs.core import EAST, NORTH, SOUTH, STAY, WORK
+from antrl.probe import (KINDS, PROBE_KEYS, SITUATIONS, _breakdown, _kind, _tally, copy_holders, copy_test,
+                         preferences, probe_policy, situation)
 from antrl.train import build, evaluate
 
 
@@ -76,3 +79,50 @@ def test_probe_reports_every_key_in_range_and_restores_the_random_state():
             if key == "top":
                 continue                                    # a Q-value: any sign
             assert np.isnan(v) or (v >= 0 and (key in ("margin", "id_shift") or v <= 1))
+
+
+def test_situation_reads_the_nest_direction_the_steps_home_and_the_time_to_spare():
+    grid = make_env("grid", seed=0)
+    grid.reset(seed=0)
+    n = grid.nest
+    assert situation(grid, n + [0, 3]) == {"nest_dir": "straight", "steps_home": "3-4", "spare": "30+"}
+    grid.t = 95                                              # 5 steps left, 5 needed
+    assert situation(grid, n + [2, -3]) == {"nest_dir": "diagonal", "steps_home": "5-8", "spare": "0-9"}
+    grid.t = 96
+    assert situation(grid, n + [2, -3])["spare"] == "late"
+
+    free = make_env("free", seed=0)
+    free.reset(seed=0)
+    r, v = free.fcfg.nest_radius, free.fcfg.speed
+    near_axis, diag = np.array([3.0, 0.5]), np.array([2.0, 2.0])  # 9.5° and 45° off the x axis
+    s = situation(free, free.nest + near_axis)
+    assert s["nest_dir"] == "straight"
+    assert s["steps_home"] == {3: "3-4", 4: "3-4", 5: "5-8", 6: "5-8"}[int(np.ceil((np.linalg.norm(near_axis) - r) / v))]
+    assert situation(free, free.nest + diag)["nest_dir"] == "diagonal"
+
+
+def test_kind_sorts_a_preferred_action_by_where_it_takes_the_load():
+    home = np.array([0.0, 3.0])                              # the nest lies north
+    assert [_kind(a, home) for a in (NORTH, EAST, SOUTH, STAY, WORK)] == \
+        ["nestward", "sideways", "away", "no_move", "no_move"]
+
+
+def test_breakdown_shares_add_up_and_each_situation_splits_every_step():
+    b = defaultdict(lambda: defaultdict(float))
+    sit = {"nest_dir": "diagonal", "steps_home": "3-4", "spare": "late"}
+    _tally(b, "hold", sit, ["nestward", "away"], split=1.0)
+    _tally(b, "hold", dict(sit, nest_dir="straight"), ["nestward", "nestward"], split=0.0)
+    out = _breakdown(b, "hold", episodes=2)
+    assert out["nest_dir"]["diagonal"] == {"steps_per_ep": 0.5, "nestward": 0.5, "sideways": 0.0, "away": 0.5,
+                                           "no_move": 0.0, "split": 1.0}
+    assert out["steps_home"]["3-4"]["steps_per_ep"] == 1.0 and out["steps_home"]["3-4"]["split"] == 0.5
+    assert set(out) == set(SITUATIONS)
+
+    _, env_kw, learner = _learner("vdn")
+    r = probe_policy("grid", env_kw, learner, episodes=3)
+    for ctx in ("hold", "crumb"):
+        for dim, rows in r[f"{ctx}_by"].items():
+            assert set(rows) <= set(SITUATIONS[dim])
+            assert np.isclose(sum(x["steps_per_ep"] for x in rows.values()), r[f"{ctx}_steps_per_ep"])
+            for x in rows.values():
+                assert np.isclose(sum(x[k] for k in KINDS), 1.0)

@@ -23,6 +23,10 @@ and reports, over the steps where each situation occurs:
 plus, for hold steps, ``split`` (the two holders' own preferred actions differ, which with identical
 observations is the id's doing) and ``same_obs`` (should be 1).
 
+``{ctx}_by`` breaks the preferred actions down by where the load stands (``situation``: the nest
+straight ahead or diagonal, the steps the load needs to get home, the steps left to spare) into
+nestward, sideways and away moves and no move, with the holders' split share for hold steps.
+
 ``copy_test`` rolls the policy out twice on the same held-out episodes, acting as in training or
 greedily: once as it is, and once with the higher-id holder of every co-held piece copying the
 lower-id holder's action. If copying raises the score, holders that split cost food; if it doesn't,
@@ -37,12 +41,87 @@ import torch
 
 from .algos.ppo import PPOLearner
 from .coordination import preserved_rng
-from .envs import make_env
+from .envs import FreeForage, make_env
 from .envs.core import MOVES
 
 PROBE_KEYS = ("flip", "top", "margin", "id_shift", "moves", "nestward")
 MEDIAN_KEYS = ("top", "margin", "id_shift")
 EPISODE_KEYS = ("team_value", "crumbs", "pieces", "pieces_paired", "stalled_pulls", "moving_pulls")
+
+# Where a load stands (see ``situation``), and what an ant's preferred action does with it (``_kind``).
+SITUATIONS = {
+    "nest_dir": ("straight", "diagonal"),
+    "steps_home": ("0-2", "3-4", "5-8", "9+"),
+    "spare": ("late", "0-9", "10-29", "30+"),
+}
+KINDS = ("nestward", "sideways", "away", "no_move")
+
+
+def _bin(x: int, edges: tuple, labels: tuple) -> str:
+    """The label of the first edge ``x`` doesn't exceed, else the last label."""
+    return next((lab for e, lab in zip(edges, labels) if x <= e), labels[-1])
+
+
+def situation(env, pos: np.ndarray) -> dict:
+    """Where a load at ``pos`` stands, now (``env.t``).
+
+    nest_dir    straight: one move leads home. diagonal: on the grid both coordinates differ from the
+                nest's, so two moves tie; in the free world the nest is more than 22.5° off every axis.
+    steps_home  steps a load needs to reach the nest moving at full speed: the grid's L1 distance,
+                or in the free world (distance - nest_radius) / speed.
+    spare       steps left in the episode beyond steps_home; "late" when it can no longer get home.
+    """
+    home = env.nest - pos
+    if isinstance(env, FreeForage):
+        dx, dy = np.abs(home)
+        diagonal = bool(min(dx, dy) > np.tan(np.pi / 8) * max(dx, dy))
+        need = int(np.ceil(max(0.0, np.linalg.norm(home) - env.fcfg.nest_radius) / env.fcfg.speed))
+    else:
+        diagonal = bool(np.all(home != 0))
+        need = int(np.abs(home).sum())
+    spare = env.cfg.max_steps - env.t - need
+    return {"nest_dir": "diagonal" if diagonal else "straight",
+            "steps_home": _bin(need, (2, 4, 8), SITUATIONS["steps_home"]),
+            "spare": "late" if spare < 0 else _bin(spare, (9, 29), SITUATIONS["spare"][1:])}
+
+
+def _kind(action: int, home: np.ndarray) -> str:
+    """nestward / sideways / away: the move's component toward the nest is >0 / 0 / <0 (as in
+    ``nestward``); no_move: STAY, WORK or DROP."""
+    if action not in MOVES:
+        return "no_move"
+    d = float(np.dot(MOVES[action], home))
+    return "nestward" if d > 0 else "sideways" if d == 0 else "away"
+
+
+def _tally(b: dict, ctx: str, sit: dict, kinds: list[str], split: float | None = None):
+    """Count one step of context ``ctx`` under each of its situations; ``kinds``: one per ant involved."""
+    for dim, label in sit.items():
+        t = b[ctx, dim, label]
+        t["steps"] += 1
+        t["ants"] += len(kinds)
+        for k in kinds:
+            t[k] += 1
+        if split is not None:
+            t["split"] += split
+
+
+def _breakdown(b: dict, ctx: str, episodes: int) -> dict:
+    """{dim: {label: {steps_per_ep, nestward, sideways, away, no_move[, split]}}}, non-empty labels only.
+    The kind shares are over the ants' preferred actions and add up to 1; split is over hold steps."""
+    out = {}
+    for dim, labels in SITUATIONS.items():
+        out[dim] = {}
+        for label in labels:
+            t = b.get((ctx, dim, label))
+            if not t:
+                continue
+            row = {"steps_per_ep": t["steps"] / episodes}
+            row.update({k: t[k] / t["ants"] for k in KINDS})
+            if ctx == "hold":
+                row["split"] = t["split"] / t["steps"]
+            out[dim][label] = row
+    return out
 
 
 def preferences(learner, o: np.ndarray) -> np.ndarray:
@@ -98,6 +177,7 @@ def probe_policy(world: str, env_kw: dict, learner, episodes: int = 50, seed: in
     act = _policy(learner, sample)
     env = make_env(world, seed=seed, **env_kw)
     c = defaultdict(list)
+    b = defaultdict(lambda: defaultdict(float))                # (ctx, dim, label) → counts
     with preserved_rng(learner):
         for k in range(episodes):
             obs, state, _ = env.reset(seed=seed + k)
@@ -113,10 +193,16 @@ def probe_policy(world: str, env_kw: dict, learner, episodes: int = 50, seed: in
                     if not same:                                   # rows for each holder's own view
                         S[holders[1]] = preferences(learner, obs[holders[1]])[holders[1]]
                     pref = S.argmax(-1)
-                    c["hold", "split"].append(float(pref[holders[0]] != pref[holders[1]]))
-                    _record(c, "hold", S, holders, env.nest - env.piece_pos[p])
+                    split = float(pref[holders[0]] != pref[holders[1]])
+                    home = env.nest - env.piece_pos[p]
+                    c["hold", "split"].append(split)
+                    _record(c, "hold", S, holders, home)
+                    _tally(b, "hold", situation(env, env.piece_pos[p]),
+                           [_kind(int(pref[h]), home) for h in holders], split)
                 for i in np.flatnonzero(env.carrying & (env.holding < 0)):
-                    _record(c, "crumb", preferences(learner, obs[i]), [int(i)], env.nest - env.ant_pos[i])
+                    S, home = preferences(learner, obs[i]), env.nest - env.ant_pos[i]
+                    _record(c, "crumb", S, [int(i)], home)
+                    _tally(b, "crumb", situation(env, env.ant_pos[i]), [_kind(int(S[i].argmax()), home)])
                 a = act(obs, state)
                 obs, state, _, _, done, _ = env.step(a)
     out = {}
@@ -128,6 +214,8 @@ def probe_policy(world: str, env_kw: dict, learner, episodes: int = 50, seed: in
             out[f"{ctx}_{key}"] = float(agg(vals)) if vals else float("nan")
     for key in ("split", "same_obs"):
         out[f"hold_{key}"] = float(np.mean(c["hold", key])) if c["hold", key] else float("nan")
+    for ctx in ("hold", "crumb"):
+        out[f"{ctx}_by"] = _breakdown(b, ctx, episodes)
     return out
 
 

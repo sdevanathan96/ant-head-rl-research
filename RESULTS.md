@@ -6,7 +6,8 @@
   - IPPO and MAPPO learn the full task from honest local observations: **11.85 / 12** and **11.61 / 12** food per episode over 5 seeds, with 3.94 and 3.82 of 4 pieces carried home by pairs of ants. MAPPO with one value output per ant scores **11.92** (§7).
   - With their default settings, only VDN among the value-based learners carries pieces (6.05 / 12, 1.81 pieces), and QMIX collapses to about 0.
   - Retuned (§8), VDN and QMIX reach **8.55** and **8.44 / 12** with 2.6–2.75 pieces. They still trail PPO, and their holders agree on 63–69% of co-holding steps against 93–98% for PPO.
-  - Trained to 3M steps (5 seeds, §8.5), tuned VDN and QMIX reach **10.67** and **11.14 / 12** with 3.56 and 3.65 pieces, within 0.5–1.2 of PPO's 1M scores. Their holders still agree on only 68–74% of co-holding steps.
+  - Trained to 3M steps (5 seeds, §8.5), tuned VDN and QMIX reach **10.67** and **11.14 / 12** with 3.56 and 3.65 pieces. PPO at 3M scores 11.94 (IPPO) and 11.79 (MAPPO), so the gap at equal steps is 0.65–1.27. Their holders still agree on only 68–74% of co-holding steps.
+  - With a lower discount factor, γ = 0.95 (§8.6), tuned QMIX reaches **11.73** at 1M steps, between IPPO (11.98) and MAPPO (11.67) at the same discount. VDN reaches 10.72.
   - IQL and IQL-team forage mostly crumbs (2.8–4.8 / 12). Tuned IQL moves an occasional piece (0.64 per episode) without seeing its partner.
 - **Why QMIX collapsed** (§8.1). With the target network synced every 500 updates, the team value estimate overshoots early. QMIX's state-conditioned mixer absorbs the overshoot, its weights keep growing, and the estimate diverges. Syncing every 2,000 updates fixes it in both worlds.
 - **Free world (continuous space, noisy headings).**
@@ -14,6 +15,7 @@
   - Here a lone ant can drag a piece at half speed, so delivered pieces don't prove cooperation. With default settings PPO is clearly ahead of IQL, which cannot see its teammates (7.59). Tuned, IQL and VDN score 9.45 and 9.48, level with PPO.
   - A holder count shows that IPPO carries 74% of its delivered pieces in pairs, against 41–69% for VDN and IQL, tuned or not. With longer training, 81–85% are paired. Tuned IQL's absolute paired count (2.18) is close to IPPO's (2.29), so at 1M steps only the grid separates cooperative learners from independent ones.
   - At 3M steps, the same budget as the 3M PPO runs, PPO is ahead (§8.5). Tuned VDN and QMIX score 9.88 and 9.11, against 10.86 for IPPO and 10.27 for MAPPO, and pair fewer pieces (1.82 and 2.26, against 2.77 and 2.41).
+  - With γ = 0.95 (§8.6), tuned QMIX and VDN score 10.71 and 10.35 at 1M steps and pair 2.53 and 2.31 pieces. They are ahead of PPO at 1M under either discount (IPPO 9.59 at γ = 0.99, 8.76 at γ = 0.95). PPO keeps improving long after 1M, so this lead is learning speed, not a final level.
 - **Requiring two pullers in the free world** (§4.1, §4.2). With `no_solo_drag=true`, a piece moves only when both holders pull, so every delivered piece is carried by a pair.
   - At 1M steps every learner loses 1.0–2.3 points: IPPO 8.54, tuned IQL 7.58, tuned VDN 7.57, MAPPO 7.40. IQL, blind to its teammates, is level with VDN.
   - **At 3M steps PPO pulls ahead**: IPPO 10.45, MAPPO 9.85, tuned IQL 8.85, tuned VDN 8.42 (3 seeds). Every PPO seed scores above every value-based seed.
@@ -27,6 +29,13 @@
   - The two holders see the same observation, so when they prefer different actions, the ant id decided it. Tuned VDN and QMIX holders do so on 15% and 24% of grid co-holding steps at 3M steps, against 0–1% for PPO.
   - Their best and second-best actions are nearly tied (median gap 0.04–0.05 in Q units), while on the grid PPO's best action is over 1,000 times likelier than its runner-up.
   - Making one holder copy the other cuts stalled pulls by about 22 per episode but adds only 0.22–0.27 food on the grid, and nothing in the free world. Splits cost little; they explain only a small part of the value-based learners' gap to PPO.
+  - Direction matters more (§6.4). Value-based holders' preferred pulls point toward the nest on only 70–78% of grid co-holding steps.
+    - It is worse when only one move leads home (53% for VDN) and next to the nest.
+    - Running out of time and tied moves don't explain it.
+- **A lower discount factor** (§8.6).
+  - With γ = 0.95 instead of 0.99, a wasted step costs more, and the value-based learners' best actions stand out. Holders pull toward the nest on 88–100% of steps, and QMIX gains 3.3 on the grid and 5.2 in the free world at 1M steps.
+  - PPO gains at most 0.13 on the grid and loses 0.6–0.8 in the free world.
+  - One γ value was tried, with 3 seeds for the value-based learners, and the default stays 0.99.
 - **Why the headline is sampled** (§6.2). Sampling scores each learner the way it acted in training. PPO's policy is random by design, and greedy play can deadlock: two holders that split see nearly the same thing next step and split again. Greedy scores understate PPO by 1.1–1.5 in the free world at 1M steps. The value-based learners, which act greedily 95% of the time anyway, change by at most 0.54.
 - **PPO keeps its default settings** (§8.4). A one-seed screen of five settings (learning rate, entropy bonus, rollout length) picked 256-step rollouts by a narrow margin. On 5 seeds they match the defaults on the grid and trail them in the free world (8.65 and 8.81 against 9.59 and 9.43). None of the five beat the defaults, so the comparison with the tuned value-based learners stands.
 - **MAPPO credit.**
@@ -59,11 +68,15 @@
   - About 1M environment steps per run (1,000,448 for PPO, 1,000,000 for the value-based learners).
   - An evaluation every ~100k steps on 50 held-out episodes (`seed = 10000..10049`), acting greedily: each ant takes its highest-scoring action. These give the learning curves (§3, §5) and the screen (§8.2). Layouts vary across evaluation episodes: the big food sits on 39 different cells in the 50 episodes.
   - **Headline scores are sampled.** Each final model is re-scored on the same 50 episodes with every ant sampling its own action as in training: PPO samples from π, and the value-based learners act ε-greedily at their final ε = 0.05 (`scripts/evaluate.py --sample`). Greedy scores are reported alongside. Until Nov 22 the headline was greedy; §6.2 explains the change.
-  - Seeds 0–4 for IPPO, MAPPO, the MAPPO credit variants, and tuned VDN and QMIX at 3M steps (§8.5); seeds 0–2 for everything else, including the optional-switch runs.
+  - **Seeds 0–4:**
+    - IPPO and MAPPO at 1M steps, with either discount (§8.6), and on the grid at 3M;
+    - the MAPPO credit variants;
+    - tuned VDN and QMIX at 3M steps (§8.5).
+  - **Seeds 0–2:** everything else, including the optional-switch runs, the 3M and 10M free-world PPO runs, and the value-based runs with γ = 0.95.
   - The value-based learners use their default settings unless a row says **tuned**: `--set lr=2.5e-4` for IQL and IQL-team, `--set lr=2.5e-4 target_update=2000` for VDN and QMIX (§8). The defaults in `ValueConfig` are unchanged.
   - Values are mean ± SD (population) over seeds' final models.
   - Artifacts are written to `runs/fix-compare/<group>/<world>-<algo>-s<seed>/`, which is git-ignored.
-  - The evaluation files of all 226 runs (`config.json`, `metrics.csv`, and where computed `eval.json`, `eval_sampled.json`, `coordination.json`, `coordination_sampled.json`, `holder_probe.json`) are committed in `results/fix-compare/` with the same layout, along with ten models: `honest/{grid,free}-{ippo,mappo}-s0/model.pt`, `long10m/free-{ippo,mappo}-s0/model.pt` and `tuned/{grid,free}-{vdn,qmix}-s0/model.pt`. §13 shows how to regenerate the rest.
+  - The evaluation files of all 268 runs (`config.json`, `metrics.csv`, and where computed `eval.json`, `eval_sampled.json`, `coordination.json`, `coordination_sampled.json`, `holder_probe.json`) are committed in `results/fix-compare/` with the same layout, along with ten models: `honest/{grid,free}-{ippo,mappo}-s0/model.pt`, `long10m/free-{ippo,mappo}-s0/model.pt` and `tuned/{grid,free}-{vdn,qmix}-s0/model.pt`. §13 shows how to regenerate the rest.
 
 ## 2. Main results (1M steps)
 
@@ -410,6 +423,39 @@ What the probe shows:
   - `id_shift`, the largest change in any action's score when only the id changes, takes the maximum over all actions, including ones never chosen. It varies a hundredfold across seeds (0.03–3.2 for grid QMIX).
   - `top` is not comparable across the two learner families.
 
+### 6.4 Where value-based holders pull the wrong way
+
+The probe also breaks each preferred action down by where the load stands (`hold_by` and `crumb_by` in `holder_probe.json`):
+- **nest direction**: straight, where one move leads home, or diagonal, where on the grid two moves tie;
+- **steps home**: how many steps the load needs at full speed;
+- **steps to spare**: the steps left in the episode beyond that. "Late" means the load can no longer get home in time.
+
+Each preferred action counts as a nestward, sideways or away move, or as no move. The shares below are over all preferred actions, so the overall nestward share is a little below §6.3's, which counts moves only.
+
+Grid, final models:
+
+| Learner | Seeds | Holders: nestward / sideways / away / no move | Nestward, nest straight / diagonal | Nestward by steps home: 0–2 / 3–4 / 5–8 | Late co-holding steps / ep | Crumb carriers: nestward |
+|---|---:|---|---|---|---:|---:|
+| `vdn`, tuned, 3M | 5 | 0.65 / 0.10 / 0.19 / 0.06 | **0.53** / 0.72 | **0.58** / 0.68 / 0.72 | 0.2 | 0.86 |
+| `qmix`, tuned, 3M | 5 | 0.75 / 0.07 / 0.15 / 0.03 | 0.69 / 0.78 | 0.70 / 0.79 / 0.78 | 0.4 | 0.88 |
+| `ippo`, 3M (§8.5) | 5 | 0.98 / 0.00 / 0.00 / 0.01 | 0.99 / 0.98 | 1.00 / 0.99 / 0.96 | 0.0 | 0.99 |
+| `mappo`, 3M (§8.5) | 5 | 0.99 / 0.00 / 0.01 / 0.00 | 0.99 / 0.98 | 1.00 / 0.98 / 0.97 | 0.1 | 1.00 |
+| `vdn`, tuned, γ = 0.95, 1M (§8.6) | 3 | 0.87 / 0.04 / 0.07 / 0.02 | 0.84 / 0.89 | 0.86 / 0.85 / 0.91 | 0.2 | 0.90 |
+| `qmix`, tuned, γ = 0.95, 1M (§8.6) | 3 | 0.95 / 0.01 / 0.03 / 0.01 | 0.96 / 0.95 | 0.98 / 0.94 / 0.94 | 0.1 | 0.95 |
+
+Each cell pools the seeds' steps. Fewer than 1 co-holding step per episode needs 9 or more steps home, so that column is left out.
+
+- **Running out of time doesn't explain it.** A held piece can no longer get home on at most 0.4 steps per episode. Most wrong pulls happen with 30 or more steps to spare.
+- **Ties don't explain it either.**
+  - Value-based holders do worst when exactly one move leads home: VDN pulls home on only 53% of those steps.
+  - One in five of VDN's preferred pulls points away from the nest, not just sideways.
+- **They are worst next to the nest.** Within 2 steps of it, VDN holders pull home on 58% of steps, against 72% at 5–8 steps.
+  - This doesn't follow from the action-gap reading of §6.3. A reward d steps away is worth γ^d of its value, so one wasted step costs (1−γ)·γ^d of it. That cost is largest close to the nest, not smallest.
+  - Why errors peak there is open. One candidate: the home-vector inputs are smallest near the nest.
+- **Holding makes it worse, but crumb carriers err too.** The same ants carrying a crumb alone pull home on 86–88% of steps, against 98–100% for PPO.
+- **Training longer doesn't fix it.** The 1M seed-0 models show the same pattern: grid VDN pulls home on 57% of steps when the nest is straight ahead and 61% within 2 steps of it.
+- **A lower discount fixes most of it** (§8.6). With γ = 0.95, VDN and QMIX holders pull home on 87% and 95% of steps, and on 86% and 98% within 2 steps of the nest.
+
 ## 7. MAPPO credit variants
 
 MAPPO's default credit gives each ant an advantage from its own blended return (`0.5·own_i + 0.5·team/n`), but its single critic V(s) is fitted to the mean of those returns. There are two opt-in alternatives:
@@ -541,8 +587,8 @@ Tuned VDN and QMIX (`--set lr=2.5e-4 target_update=2000`) were trained to 3M ste
 |---|---|---:|---|---:|---:|---:|---:|---:|---:|---|
 | `qmix`, tuned, 3M | grid | **11.14 ± 0.24** | 11.38, 11.32, 10.92, 10.78, 11.28 | 3.65 | 3.65 | 3.83 | 63% | 8.44 ± 1.01 | 10.83 ± 0.31 | 0.68 / 0.70 |
 | `vdn`, tuned, 3M | grid | 10.67 ± 0.17 | 10.50, 10.54, 10.62, 10.74, 10.96 | 3.56 | 3.56 | 3.56 | 73% | 8.55 ± 0.15 | 10.83 ± 0.26 | 0.74 / 0.78 |
-| `ippo`, 1M (§2.1) | grid | 11.85 ± 0.13 | | 3.94 | 3.94 | 3.98 | 73% | | 11.75 ± 0.08 | 0.93 / 0.94 |
-| `mappo`, 1M (§2.1) | grid | 11.61 ± 0.13 | | 3.82 | 3.82 | 3.98 | 69% | | 11.42 ± 0.39 | 0.98 / 0.93 |
+| `ippo`, 3M | grid | **11.94 ± 0.01** | 11.96, 11.94, 11.94, 11.94, 11.92 | **3.98** | **3.98** | 3.97 | 81% | 11.85 ± 0.13 | 11.86 ± 0.11 | 0.94 / 0.90 |
+| `mappo`, 3M | grid | 11.79 ± 0.07 | 11.76, 11.66, 11.86, 11.82, 11.84 | 3.91 | 3.91 | 3.96 | 74% | 11.61 ± 0.13 | 11.82 ± 0.06 | 0.99 / 0.99 |
 | `ippo`, 3M (§6.2) | free | **10.86 ± 0.37** | 11.38, 10.54, 10.66 | 3.63 | **2.77** | 3.61 | – | 9.59 ± 0.45 | 10.69 ± 0.49 | 0.73 / 0.78 |
 | `mappo`, 3M (§6.2) | free | 10.27 ± 0.19 | 10.48, 10.02, 10.32 | 3.33 | 2.41 | 3.61 | – | 9.43 ± 0.46 | 10.16 ± 0.60 | 0.69 / 0.61 |
 | `vdn`, tuned, 3M | free | 9.88 ± 0.34 | 9.42, 10.18, 9.88, 10.32, 9.60 | 3.47 | 1.82 | 2.94 | – | 9.48 ± 0.27 | 9.96 ± 0.40 | 0.58 / 0.63 |
@@ -550,8 +596,9 @@ Tuned VDN and QMIX (`--set lr=2.5e-4 target_update=2000`) were trained to 3M ste
 
 - All scores are sampled re-scores of the final models on 50 held-out episodes per seed, except the greedy column.
 - The "At 1M" column uses seeds 0–2 for the value-based learners (§8.3) and seeds 0–4 for PPO (§2.2).
-- Holder agreement for VDN and QMIX comes from the last training-time evaluation (`--coord`). For PPO it comes from the final models (§6.1).
-- The PPO rows are for reference: on the grid they are 1M-step runs, since PPO was already near the maximum of 12 there; in the free world they are the 3M-step runs of seeds 0–2.
+- Holder agreement comes from the last training-time evaluation (`--coord`), except for free-world PPO, where it comes from the final models (§6.1).
+- **Grid PPO rows:** the 3M-step runs of seeds 0–4, added on Dec 13 with `--coord` (`honest-3m/`). Over their first 1M steps they match the §2.1 runs at every evaluation.
+- **Free-world PPO rows:** the 3M-step runs of seeds 0–2 (§5, §6.2).
 
 Sampled team food during training (mean over seeds 0–4; pieces in parentheses):
 
@@ -565,6 +612,7 @@ Sampled team food during training (mean over seeds 0–4; pieces in parentheses)
 - **On the grid, three times the steps closes most of the gap to PPO.**
   - VDN goes from 8.55 to 10.67 and QMIX from 8.44 to 11.14, and each learner's five seeds lie within 0.6 of one another.
   - QMIX ends 0.5 below MAPPO's 1M score and 0.7 below IPPO's; VDN ends 0.9 and 1.2 below.
+  - At the same 3M budget, PPO gains a little too (IPPO 11.94, MAPPO 11.79), so the gap at equal steps is 0.65–1.27.
   - Both have nearly levelled off: between 2M and 3M, VDN gains 0.2 and QMIX 0.3 in the training-time means.
 - **QMIX now edges VDN on the grid**, 11.14 against 10.67; the seed ranges (10.78–11.38 and 10.50–10.96) overlap slightly. Greedy, they tie at 10.83. QMIX's pieces spend less time co-held, 40 steps per episode against 53 (§6.3).
 - **In the free world, every QMIX seed now carries pieces** (3.30–3.66 per episode); at 1M, two of three seeds only foraged crumbs.
@@ -577,6 +625,96 @@ Sampled team food during training (mean over seeds 0–4; pieces in parentheses)
 - **Holder agreement doesn't rise with training.**
   - At every evaluation from 1M to 3M, grid holders agree on 66–74% (VDN) and 60–72% (QMIX) of sampled co-holding steps, while team food rises by 1.7 and 2.4. PPO's grid holders agree on 93–98%.
   - §6.3 looks at why, and at how much it costs.
+
+### 8.6 A lower discount factor (γ = 0.95)
+
+§6.3 suggested a mechanism for the value-based errors. With γ = 0.99, a wasted step costs about 1% of the value still to come, so an ant's best and second-best actions differ by very little, and small errors in the Q-values change which one it prefers. A lower discount makes each wasted step cost more.
+
+To test this, all four learners were trained with `--set gamma=0.95` for 1M steps, with `--coord`, in both worlds (32 runs, `gamma95/`):
+- VDN and QMIX with their tuned settings, seeds 0–2;
+- IPPO and MAPPO with their defaults, seeds 0–4.
+
+Every other setting is unchanged, and the default stays γ = 0.99. Scores are team food, undiscounted, as everywhere in this report.
+
+| Learner | Seeds | Grid, γ = 0.99 | Grid, γ = 0.95 | Free, γ = 0.99 | Free, γ = 0.95 |
+|---|---:|---:|---:|---:|---:|
+| `qmix`, tuned | 3 | 8.44 ± 1.01 | **11.73 ± 0.02** | 5.47 ± 2.51 | **10.71 ± 0.07** |
+| `vdn`, tuned | 3 | 8.55 ± 0.15 | 10.72 ± 0.76 | 9.48 ± 0.27 | 10.35 ± 0.20 |
+| `ippo` | 5 | 11.85 ± 0.13 | **11.98 ± 0.03** | **9.59 ± 0.45** | 8.76 ± 1.79 |
+| `mappo` | 5 | 11.61 ± 0.13 | 11.67 ± 0.08 | 9.43 ± 0.46 | 8.84 ± 0.50 |
+
+All columns are 1M steps, sampled (§1). The γ = 0.99 columns are the §2 runs.
+
+Per seed with γ = 0.95:
+- QMIX: grid 11.74, 11.70, 11.76; free 10.80, 10.62, 10.72.
+- VDN: grid 10.82, 11.60, 9.74; free 10.10, 10.36, 10.58.
+- IPPO: grid 11.96, 12.00, 12.00, 12.00, 11.92; free 9.50, 9.06, 10.40, 9.56, 5.30.
+- MAPPO: grid 11.58, 11.80, 11.70, 11.68, 11.60; free 9.02, 9.60, 8.06, 8.82, 8.70.
+
+With γ = 0.95:
+- **Pieces:** on the grid, VDN delivers 3.51, QMIX 3.89, IPPO 3.99 and MAPPO 3.85.
+- **Paired / delivered pieces in the free world:** VDN 2.31 / 3.51, QMIX 2.53 / 3.63, IPPO 2.07 / 2.86, MAPPO 1.75 / 2.67.
+- **Greedy team food:**
+
+| Learner | Grid | Free |
+|---|---:|---:|
+| `vdn` | 10.82 | 10.53 |
+| `qmix` | 11.70 | 10.67 |
+| `ippo` | 11.91 | 7.86 |
+| `mappo` | 11.53 | 7.62 |
+
+Sampled team food during training, γ = 0.99 → γ = 0.95 (mean over the seeds above):
+
+| Learner | World | 200k | 400k | 600k | 800k | 1M |
+|---|---|---|---|---|---|---|
+| `vdn`, tuned | grid | 3.43 → 6.71 | 6.89 → 9.41 | 8.39 → 10.13 | 9.33 → 10.65 | 8.81 → 10.64 |
+| `qmix`, tuned | grid | 1.35 → 4.89 | 3.82 → 10.27 | 4.53 → 11.26 | 5.95 → 11.71 | 8.32 → 11.76 |
+| `ippo` | grid | 9.02 → 9.96 | 11.38 → 11.56 | 11.66 → 11.75 | 11.83 → 11.81 | 11.82 → 11.90 |
+| `mappo` | grid | 8.08 → 8.09 | 10.76 → 10.65 | 11.53 → 11.49 | 11.58 → 11.54 | 11.56 → 11.64 |
+| `vdn`, tuned | free | 2.75 → 5.75 | 6.82 → 8.26 | 8.56 → 10.39 | 8.79 → 10.44 | 9.47 → 10.50 |
+| `qmix`, tuned | free | 1.23 → 3.03 | 2.33 → 7.91 | 4.12 → 9.84 | 5.45 → 10.13 | 5.60 → 10.38 |
+
+The γ = 0.99 curves come from the 3M runs of §8.5 (value-based) and the grid PPO runs above, which match the earlier 1M runs exactly. Free-world PPO at γ = 0.99 logged only greedy scores, so it is left out. Greedy, it trails at γ = 0.95 from 200k steps on: 8.49 → 7.86 (IPPO) and 7.91 → 7.62 (MAPPO) at 1M.
+
+What the holders do (probe, §6.3), γ = 0.99 → γ = 0.95:
+
+| Learner | World | Preferred pulls toward the nest | Holders prefer different actions | Gap to runner-up ÷ \|Q of preferred action\| | Co-holding steps / ep | Copy test gain |
+|---|---|---|---|---|---|---|
+| `vdn`, tuned | grid | 0.70 → **0.88** | 0.15 → 0.12 | 0.018 → 0.048 | 52.6 → 25.5 | +0.22 → +0.30 |
+| `qmix`, tuned | grid | 0.78 → **0.96** | 0.24 → 0.10 | 0.040 → 0.141 | 39.8 → 23.8 | +0.28 → +0.10 |
+| `vdn`, tuned | free | 0.83 → **0.99** | 0.32 → 0.18 | 0.010 → 0.022 | 22.2 → 15.6 | −0.14 → +0.04 |
+| `qmix`, tuned | free | 0.81 → **1.00** | 0.42 → 0.19 | 0.009 → 0.057 | 30.1 → 17.6 | +0.07 → −0.04 |
+
+- The γ = 0.99 side is the 3M models (5 seeds). The γ = 0.95 side is the 1M models (3 seeds).
+- The 1M seed-0 models at γ = 0.99 look like the 3M ones (§6.3).
+- Pulls toward the nest count moves only, as in §6.3. Medians over steps, means over seeds.
+- With γ = 0.95, PPO's holders pull toward the nest on 99–100% of grid steps and 94–96% of free-world steps, and co-hold a piece for 14–20 steps per episode.
+
+What the discount test shows:
+
+- **Value-based learners gain a lot; PPO gains little or nothing.**
+  - QMIX gains 3.3 on the grid and 5.2 in the free world; VDN gains 2.2 and 0.9.
+  - Both now score above their own γ = 0.99 results at 3M steps (§8.5), with a third of the steps. QMIX's seeds land within 0.2 of each other in both worlds.
+  - PPO gains 0.13 (IPPO) and 0.06 (MAPPO) on the grid, where it was already near the maximum. In the free world it loses 0.6–0.8, and one IPPO seed reaches only 5.30.
+- **At equal discount and equal steps** (γ = 0.95, 1M):
+  - Grid: IPPO 11.98, QMIX 11.73, MAPPO 11.67, VDN 10.72.
+  - Free world: QMIX 10.71 and VDN 10.35, against MAPPO 8.84 and IPPO 8.76.
+- **With each family at its better discount** (1M):
+  - On the grid PPO stays slightly ahead: IPPO 11.98 against QMIX 11.73.
+  - In the free world the value-based learners are ahead: QMIX 10.71 against IPPO's 9.59 at γ = 0.99. They pair at least as many pieces (2.31–2.53 against 2.29).
+  - Free-world PPO at γ = 0.99 is still improving at 1M, reaching 10.3–10.9 at 3M and 11.4–11.5 at 10M (§5). So this lead is about learning speed, not a final level.
+- **The mechanism holds up.**
+  - The gap between the best and second-best action, relative to the size of the Q-values, grows 2–6×.
+  - Value-based holders' preferred pulls point toward the nest on 88–100% of steps, up from 70–83%. Their splits fall by 20–58%.
+  - Their pieces spend half as long co-held, close to PPO's 19–21 steps on the grid.
+  - The errors next to the nest (§6.4) mostly disappear: on the grid, holders now pull home on 86% (VDN) and 98% (QMIX) of steps within 2 steps of the nest.
+- **A shorter horizon is the price.**
+  - With γ = 0.95, food 20 steps away counts for 0.36 of its value, against 0.82 with γ = 0.99.
+  - Nothing on the 10×10 grid is more than 10 steps from the nest, so little is lost here. Worlds with longer trips may behave differently.
+  - Why PPO loses in the free world is untested. One candidate is that free-world trips take about twice as many steps as grid trips, at half a cell per step.
+- **Limits.**
+  - One lower value of γ was tried, with 3 seeds for the value-based learners and 1M steps for everyone.
+  - γ was chosen to test the action-gap explanation, not tuned for each learner.
 
 ## 9. What changed
 
@@ -667,6 +805,19 @@ Sampled team food during training (mean over seeds 0–4; pieces in parentheses)
 3. `holder_probe.json` was added for the 20 `tuned-3m/` runs and for seed 0 of `honest/` IPPO and MAPPO and `tuned/` VDN and QMIX.
 4. The run count in §1 is updated to 226. It had not been updated for the Nov 29 runs.
 
+### 9.8 Dec 13 update
+
+1. **The probe breaks preferred actions down by where the load stands** (`antrl/probe.py`, §6.4).
+   - `situation` describes where the load stands: the nest straight ahead or diagonal, the steps the load needs to get home, and the steps left to spare.
+   - The new `hold_by` and `crumb_by` fields give the share of nestward, sideways and away moves and of no move, plus the holders' split share, for each situation.
+   - Every earlier field is unchanged. A re-probe of a 3M model reproduces its earlier `holder_probe.json` exactly, apart from the two new fields.
+   - The 28 earlier probe files were regenerated with the breakdown.
+   - Tests: `test_situation_reads_the_nest_direction_the_steps_home_and_the_time_to_spare`, `test_kind_sorts_a_preferred_action_by_where_it_takes_the_load` and `test_breakdown_shares_add_up_and_each_situation_splits_every_step`. 49 tests pass.
+2. **New runs** (42), all with `--coord`. No code used in training changed.
+   - Grid IPPO and MAPPO to 3M steps, seeds 0–4 (10 runs, `honest-3m/`, §8.5). Over their first 1M steps they match the §2.1 runs at every evaluation.
+   - All four learners with `gamma=0.95` at 1M steps in both worlds (32 runs, `gamma95/`, §8.6).
+   - Every greedy re-score equals the run's last logged score.
+
 ## 10. Ablations at 150k steps (from `518d820`; 3 seeds, 20 held-out episodes)
 
 These are short runs. At this budget, seeds of one variant spread widely, so treat differences under about 1 piece as noise.
@@ -709,19 +860,21 @@ The timeout fix alone puts honest MAPPO above `e5295c0`'s hand-coded MAPPO at th
   - The tuned settings (§8) come from a one-seed screen of five settings at 1M steps, mostly on the grid. Batch size, replay size, ε schedule length and network size were not varied.
   - PPO was screened over five single changes on one seed (§8.4), and the winner was checked on 5 seeds; none beat the defaults. Clip range, epochs, minibatches, network size and combinations were not varied.
   - At 3M steps (§8.5), tuned QMIX edges VDN on the grid (11.14 against 10.67, with slightly overlapping seed ranges) and trails it in the free world (9.11 against 9.88). In the free world one QMIX seed of five has nearly stopped collecting crumbs.
-  - There is no 3M-step grid PPO run to set against the 3M value-based runs. On the grid PPO is compared at 1M, where it already scores 11.6–11.9.
+  - The lower discount (§8.6) was tried at one value, γ = 0.95, for 1M steps, with 3 seeds for the value-based learners. It wasn't tuned per learner, combined with longer training, or tried with IQL, IQL-team or `no_solo_drag`.
+  - Why the lower discount hurts free-world PPO is untested.
   - Lowering the final ε to 0.01, to test whether random actions drop pieces, helped little on its own (§8.2). Stale partner behaviour in replay, the other suspected limit, is untested.
 - **Coordination.**
   - Agreement during training (§6.1) was measured for IPPO and MAPPO, seeds 0–2, at each evaluation on held-out episodes, not in the training rollouts themselves.
   - What makes a policy ignore the ant id while holding is open. MAPPO seed 3's id-dependent axis choice shows up only in greedy play (§6.2).
   - The probe (§6.3) finds two things. Value-based holders split because their action values are near-ties, and the splits cost little food.
   - Still open: why value-based holders' preferred pulls point toward the nest less often than PPO's (70–83% against 94–100%).
-  - The `agent_id=false` test was not run, and the probe covers PPO at seed 0 and 1M steps only.
+  - The `agent_id=false` test was not run. The probe covers PPO at seed 0 and 1M steps, all grid PPO seeds at 3M, and every run with γ = 0.95.
+  - Why value-based holders err most next to the nest (§6.4) is open.
 - **Evaluation.**
   - Headline scores are sampled, from the final model of each run. Runs before Nov 29 logged only greedy evaluations, so the learning curves in §3 and §5, the QMIX diagnosis and the value-based screen (§8.1–§8.2), including the choice of tuned settings, use greedy scores. In the free world at 1M steps those understate PPO by 1.1–1.5 (§6.2). Runs from Nov 29 log both (§9.5), and the PPO screen (§8.4) was decided on sampled scores.
   - The coordination analysis (§6) replays greedy policies; sampled agreement is in §6.1.
 - **Seeds.**
-  - 5 seeds for IPPO, MAPPO and the MAPPO credit variants at 1M steps, and for tuned VDN and QMIX at 3M; 3 for everything else.
+  - 5 seeds for IPPO, MAPPO and the MAPPO credit variants at 1M steps, for grid PPO at 3M, and for tuned VDN and QMIX at 3M; 3 for everything else, including the value-based runs with γ = 0.95.
   - Final numbers come from one checkpoint per seed.
   - In the free world, MAPPO with per-ant value outputs trails the default by about 1.2 with 5 seeds, but the seed ranges overlap.
 - **No equal-budget comparison** with `e5295c0` at 1M steps.
@@ -729,7 +882,7 @@ The timeout fix alone puts honest MAPPO above `e5295c0`'s hand-coded MAPPO at th
 ## 13. Reproduce
 
 ```bash
-.venv/bin/python -m pytest -q                                   # 46 tests
+.venv/bin/python -m pytest -q                                   # 49 tests
 .venv/bin/python scripts/compare.py --sample results/fix-compare   # the headline (sampled) tables, from the committed files
 .venv/bin/python scripts/compare.py results/fix-compare            # greedy: each run's last training-time evaluation
 
@@ -770,13 +923,17 @@ done
 #   ~1-2 h per free value-based run, ~15-20 min per PPO run):
 #   tuned VDN and QMIX (§8.5): both worlds, seeds 0-4, --set lr=2.5e-4 target_update=2000 --out runs/fix-compare/tuned-3m
 #   two pullers required (§4.2): the §4.1 runs, with --out runs/fix-compare/no-solo-drag-3m
+#   grid PPO (§8.5): the honest loop for ippo and mappo on the grid, seeds 0-4, --out runs/fix-compare/honest-3m
+# lower discount (§8.6): 1M steps, --coord, both worlds, --out runs/fix-compare/gamma95, with
+#   vdn, qmix (seeds 0-2): --set lr=2.5e-4 target_update=2000 gamma=0.95    ippo, mappo (seeds 0-4): --set gamma=0.95
+#   (~5-6 min per PPO run, ~17-23 min per free and ~65-75 min per grid value-based run, 8 in parallel)
 
 .venv/bin/python scripts/evaluate.py runs/fix-compare/honest/*-s[012]  # adds pieces_paired to older runs
 .venv/bin/python scripts/coordination.py runs/fix-compare/honest/grid-ippo-s*
 .venv/bin/python scripts/coordination.py --sample runs/fix-compare/honest/grid-ippo-s*   # §6.1 final models
-.venv/bin/python scripts/evaluate.py --sample runs/fix-compare/{honest,all,long,long10m,credit-team,critic-per-ant,tuned,ppo-screen/roll256,no-solo-drag,tuned-3m,no-solo-drag-3m}/*   # headline scores (§2, §4, §6.2, §8.4, §8.5)
+.venv/bin/python scripts/evaluate.py --sample runs/fix-compare/{honest,all,long,long10m,credit-team,critic-per-ant,tuned,ppo-screen/roll256,no-solo-drag,tuned-3m,no-solo-drag-3m,honest-3m,gamma95}/*   # headline scores (§2, §4, §6.2, §8.4–§8.6)
 .venv/bin/python scripts/coordination.py runs/fix-compare/tuned/*                        # §6 tuned rows (and --sample)
-.venv/bin/python scripts/holder_probe.py runs/fix-compare/tuned-3m/* runs/fix-compare/honest/{grid,free}-{ippo,mappo}-s0   # §6.3
+.venv/bin/python scripts/holder_probe.py runs/fix-compare/{tuned-3m,honest-3m,gamma95}/* runs/fix-compare/honest/{grid,free}-{ippo,mappo}-s0   # §6.3, §6.4, §8.6
 .venv/bin/python scripts/compare.py runs/fix-compare
 ```
 

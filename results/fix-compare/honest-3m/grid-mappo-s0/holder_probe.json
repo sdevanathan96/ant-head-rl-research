@@ -1,0 +1,194 @@
+{
+ "hold_steps_per_ep": 18.78,
+ "hold_flip": 0.0019524316648917284,
+ "hold_top": -1.1920928244535389e-07,
+ "hold_margin": 15.870125770568848,
+ "hold_id_shift": 2.372356414794922,
+ "hold_moves": 1.0,
+ "hold_nestward": 0.9989350372736954,
+ "crumb_steps_per_ep": 21.72,
+ "crumb_flip": 0.0013812154696132596,
+ "crumb_top": -2.682205376913771e-06,
+ "crumb_margin": 12.979461193084717,
+ "crumb_id_shift": 1.9630842208862305,
+ "crumb_moves": 1.0,
+ "crumb_nestward": 0.9990791896869244,
+ "hold_split": 0.0010649627263045794,
+ "hold_same_obs": 1.0,
+ "hold_by": {
+  "nest_dir": {
+   "straight": {
+    "steps_per_ep": 7.66,
+    "nestward": 0.9973890339425587,
+    "sideways": 0.0026109660574412533,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0
+   },
+   "diagonal": {
+    "steps_per_ep": 11.12,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0017985611510791368
+   }
+  },
+  "steps_home": {
+   "0-2": {
+    "steps_per_ep": 7.8,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0
+   },
+   "3-4": {
+    "steps_per_ep": 6.68,
+    "nestward": 0.9970059880239521,
+    "sideways": 0.0029940119760479044,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0029940119760479044
+   },
+   "5-8": {
+    "steps_per_ep": 4.18,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0
+   },
+   "9+": {
+    "steps_per_ep": 0.12,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0
+   }
+  },
+  "spare": {
+   "0-9": {
+    "steps_per_ep": 0.32,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0
+   },
+   "10-29": {
+    "steps_per_ep": 2.38,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0
+   },
+   "30+": {
+    "steps_per_ep": 16.08,
+    "nestward": 0.9987562189054726,
+    "sideways": 0.0012437810945273632,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0012437810945273632
+   }
+  }
+ },
+ "crumb_by": {
+  "nest_dir": {
+   "straight": {
+    "steps_per_ep": 5.78,
+    "nestward": 0.9965397923875432,
+    "sideways": 0.0034602076124567475,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "diagonal": {
+    "steps_per_ep": 15.94,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   }
+  },
+  "steps_home": {
+   "0-2": {
+    "steps_per_ep": 7.92,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "3-4": {
+    "steps_per_ep": 7.32,
+    "nestward": 0.9972677595628415,
+    "sideways": 0.00273224043715847,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "5-8": {
+    "steps_per_ep": 6.18,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "9+": {
+    "steps_per_ep": 0.3,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   }
+  },
+  "spare": {
+   "late": {
+    "steps_per_ep": 0.02,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "0-9": {
+    "steps_per_ep": 0.18,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "10-29": {
+    "steps_per_ep": 0.66,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "30+": {
+    "steps_per_ep": 20.86,
+    "nestward": 0.9990412272291467,
+    "sideways": 0.0009587727708533077,
+    "away": 0.0,
+    "no_move": 0.0
+   }
+  }
+ },
+ "copy_test": {
+  "base": {
+   "team_value": 11.76,
+   "crumbs": 3.96,
+   "pieces": 3.9,
+   "pieces_paired": 3.9,
+   "stalled_pulls": 12.74,
+   "moving_pulls": 37.4
+  },
+  "copy": {
+   "team_value": 11.76,
+   "crumbs": 3.96,
+   "pieces": 3.9,
+   "pieces_paired": 3.9,
+   "stalled_pulls": 13.14,
+   "moving_pulls": 38.04
+  }
+ }
+}

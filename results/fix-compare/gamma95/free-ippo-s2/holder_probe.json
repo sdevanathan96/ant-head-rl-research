@@ -1,0 +1,194 @@
+{
+ "hold_steps_per_ep": 16.64,
+ "hold_flip": 0.19671474358974356,
+ "hold_top": -0.17226330935955048,
+ "hold_margin": 1.733300507068634,
+ "hold_id_shift": 2.536597728729248,
+ "hold_moves": 1.0,
+ "hold_nestward": 0.9795673076923077,
+ "crumb_steps_per_ep": 32.66,
+ "crumb_flip": 0.1200244947948561,
+ "crumb_top": -0.0805722251534462,
+ "crumb_margin": 2.4976882934570312,
+ "crumb_id_shift": 2.99383544921875,
+ "crumb_moves": 0.9975505205143906,
+ "crumb_nestward": 0.9459791282995703,
+ "hold_split": 0.203125,
+ "hold_same_obs": 1.0,
+ "hold_by": {
+  "nest_dir": {
+   "straight": {
+    "steps_per_ep": 4.86,
+    "nestward": 0.9526748971193416,
+    "sideways": 0.0,
+    "away": 0.047325102880658436,
+    "no_move": 0.0,
+    "split": 0.13991769547325103
+   },
+   "diagonal": {
+    "steps_per_ep": 11.78,
+    "nestward": 0.9906621392190152,
+    "sideways": 0.0,
+    "away": 0.00933786078098472,
+    "no_move": 0.0,
+    "split": 0.22920203735144312
+   }
+  },
+  "steps_home": {
+   "0-2": {
+    "steps_per_ep": 9.2,
+    "nestward": 0.967391304347826,
+    "sideways": 0.0,
+    "away": 0.03260869565217391,
+    "no_move": 0.0,
+    "split": 0.2673913043478261
+   },
+   "3-4": {
+    "steps_per_ep": 5.98,
+    "nestward": 0.9933110367892977,
+    "sideways": 0.0,
+    "away": 0.006688963210702341,
+    "no_move": 0.0,
+    "split": 0.13377926421404682
+   },
+   "5-8": {
+    "steps_per_ep": 1.46,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.0821917808219178
+   }
+  },
+  "spare": {
+   "late": {
+    "steps_per_ep": 0.24,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.08333333333333333
+   },
+   "0-9": {
+    "steps_per_ep": 0.76,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0,
+    "split": 0.21052631578947367
+   },
+   "10-29": {
+    "steps_per_ep": 5.86,
+    "nestward": 0.984641638225256,
+    "sideways": 0.0,
+    "away": 0.015358361774744027,
+    "no_move": 0.0,
+    "split": 0.19795221843003413
+   },
+   "30+": {
+    "steps_per_ep": 9.78,
+    "nestward": 0.9744376278118609,
+    "sideways": 0.0,
+    "away": 0.02556237218813906,
+    "no_move": 0.0,
+    "split": 0.2085889570552147
+   }
+  }
+ },
+ "crumb_by": {
+  "nest_dir": {
+   "straight": {
+    "steps_per_ep": 10.84,
+    "nestward": 0.9261992619926199,
+    "sideways": 0.0,
+    "away": 0.06826568265682657,
+    "no_move": 0.005535055350553505
+   },
+   "diagonal": {
+    "steps_per_ep": 21.82,
+    "nestward": 0.9523373052245646,
+    "sideways": 0.0,
+    "away": 0.04674610449129239,
+    "no_move": 0.0009165902841429881
+   }
+  },
+  "steps_home": {
+   "0-2": {
+    "steps_per_ep": 12.56,
+    "nestward": 0.9076433121019108,
+    "sideways": 0.0,
+    "away": 0.09235668789808917,
+    "no_move": 0.0
+   },
+   "3-4": {
+    "steps_per_ep": 11.08,
+    "nestward": 0.9458483754512635,
+    "sideways": 0.0,
+    "away": 0.048736462093862815,
+    "no_move": 0.005415162454873646
+   },
+   "5-8": {
+    "steps_per_ep": 8.66,
+    "nestward": 0.9907621247113164,
+    "sideways": 0.0,
+    "away": 0.006928406466512702,
+    "no_move": 0.0023094688221709007
+   },
+   "9+": {
+    "steps_per_ep": 0.36,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   }
+  },
+  "spare": {
+   "late": {
+    "steps_per_ep": 0.04,
+    "nestward": 1.0,
+    "sideways": 0.0,
+    "away": 0.0,
+    "no_move": 0.0
+   },
+   "0-9": {
+    "steps_per_ep": 1.0,
+    "nestward": 0.94,
+    "sideways": 0.0,
+    "away": 0.06,
+    "no_move": 0.0
+   },
+   "10-29": {
+    "steps_per_ep": 1.74,
+    "nestward": 0.8620689655172413,
+    "sideways": 0.0,
+    "away": 0.13793103448275862,
+    "no_move": 0.0
+   },
+   "30+": {
+    "steps_per_ep": 29.88,
+    "nestward": 0.9484605087014726,
+    "sideways": 0.0,
+    "away": 0.048862115127175365,
+    "no_move": 0.002677376171352075
+   }
+  }
+ },
+ "copy_test": {
+  "base": {
+   "team_value": 10.4,
+   "crumbs": 3.76,
+   "pieces": 3.32,
+   "pieces_paired": 2.38,
+   "stalled_pulls": 0.12,
+   "moving_pulls": 47.98
+  },
+  "copy": {
+   "team_value": 10.4,
+   "crumbs": 3.76,
+   "pieces": 3.32,
+   "pieces_paired": 2.7,
+   "stalled_pulls": 0.0,
+   "moving_pulls": 51.76
+  }
+ }
+}
